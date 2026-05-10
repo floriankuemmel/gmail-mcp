@@ -2,6 +2,12 @@
 
 Step-by-step setup for the Gmail MCP Server. One-time effort — after this, the server just runs.
 
+> ## ⚠️ Read this before you start
+>
+> Google's OAuth **Testing mode revokes refresh tokens after 7 days**. If you skip the recommended step at the end of section 2.3, the MCP will work great for a week and then suddenly stop with auth errors.
+>
+> **Recommended:** after creating the OAuth app, switch the consent screen to **"In Production"** (one click, no Google verification needed for personal use). Then your tokens never expire. Details in [section 2.3](#23--configure-the-oauth-consent-screen) and [Token refresh](#token-refresh).
+
 ## Prerequisites
 
 - **macOS** (uses the macOS Keychain for secure credential storage)
@@ -71,7 +77,17 @@ Google recently replaced the old "consent screen" page with a 4-step wizard on t
 8. Enter your Gmail address → **Save**
    <img src="docs/screenshots/2.3-test-user-save.png" width="600">
 
-> **Important:** The consent screen stays in **Testing mode**. That's enough for personal use. Side effect: your refresh token expires after **7 days** and you'll need to run `npm run setup` again. If that's annoying, switch to "In Production" later — no Google verification needed while you stay below 100 users (guaranteed for a private server).
+> ## ⚠️ Strongly recommended: switch to "In Production" now
+>
+> By default, the consent screen stays in **Testing mode**. The side effect is severe: **your refresh token expires after 7 days** and you'll need to re-run `npm run setup` every week. The MCP will fail silently with auth errors until you do.
+>
+> **The fix takes 30 seconds and you'll never have to think about it again:**
+>
+> 1. Stay in the Google Auth Platform sidebar → click **Audience** (or **OAuth consent screen**)
+> 2. Find the **Publishing status** section → click **"Publish App"** / **"Push to production"**
+> 3. Confirm — **no Google verification is required** for personal use as long as you stay below 100 users (guaranteed for a private server).
+>
+> The "Google hasn't verified this app" warning during login stays the same; that's normal and fine for your own account. The only thing that changes: refresh tokens stop expiring.
 
 ### 2.4 — Create OAuth credentials
 1. On the Google Auth Platform **Overview** page click **Create OAuth client** (or left sidebar → **Clients → + Create client**)
@@ -165,16 +181,32 @@ If Claude doesn't see the tools after restart, open the Developer tab again — 
 
 ## Token refresh
 
-In OAuth consent screen testing mode, refresh tokens expire after **7 days**. Symptom: on any tool call Claude sees "Token expired. Please run in the terminal…". Fix:
+**Symptoms** that your token has expired (typical after exactly 7 days in testing mode):
+
+- Claude says it can't reach Gmail, or returns errors like `invalid_grant`
+- Tool calls fail without obvious reason after the MCP worked fine for a week
+- Server logs show OAuth errors
+
+If you skipped the production-push in section 2.3 and your tokens expired after 7 days, you have two options:
+
+### Permanent fix — switch to "In Production" (recommended)
+
+1. Go to [Google Cloud Console → OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent)
+2. Click **"Publish App"** / **"Push to production"**
+3. Confirm — no Google verification needed for personal use (under 100 users)
+
+After this, refresh tokens **never expire** and you don't need to repeat the setup.
+
+### Temporary fix — re-run setup
+
+> ⚠️ Replace `~/MCP/gmail-mcp` below with the **actual path** where you cloned the repo if it's somewhere else (e.g. `~/Projects/gmail-mcp`). Not sure where it is? Run `find ~ -name "gmail-mcp" -type d 2>/dev/null` in Terminal to locate it.
 
 ```bash
 cd ~/MCP/gmail-mcp
 npm run setup
 ```
 
-Then restart Claude.
-
-Alternative: switch the app to **"In Production"** in Google Cloud Console (OAuth consent screen → "Publish App"). As long as you stay under 100 users, no Google verification is needed and tokens stop expiring.
+Then quit Claude Desktop completely (⌘Q) and reopen. **You'll need to repeat this every 7 days** until you switch to production.
 
 ## Kill switch / revoking access
 
